@@ -28,7 +28,7 @@ export const ENDPOINTS = {
 } as const
 
 // Routes of this app's own server (`server/routes.js`), which checks the Draco session and
-// forwards to the Equinox private and partner APIs with server-side credentials.
+// forwards to the Equinox private API with server-side credentials.
 export const EQUINOX_ENDPOINTS = {
 	SESSION: () => `/auth/me`,
 	PARTNERS: () => `/partners`,
@@ -50,9 +50,6 @@ export const EQUINOX_ENDPOINTS = {
 	PROVISION_ERRORS: (partnerRef: string) => `/partners/${partnerRef}/provision-errors`,
 	USER_PARTNER_REWARDS: (partnerRef: string, msisdn: string) =>
 		`/partners/${partnerRef}/users/${msisdn}/rewards`,
-	USER_REWARDS: (msisdn: string) => `/users/${msisdn}/rewards`,
-	USER_RESEND_SMS: (msisdn: string, rewardRef: string) =>
-		`/users/${msisdn}/rewards/${rewardRef}/resend-claimed-sms`,
 } as const
 
 // Where the server's draco-auth middleware starts login and logout.

@@ -17,12 +17,6 @@ export const config = {
 		password: env('EQUINOX_PRIVATE_PASSWORD', 'VITE_PRIVATE_PASSWORD'),
 	},
 
-	partnersApi: {
-		baseURL: env('EQUINOX_PARTNERS_URL', 'VITE_PARTNERS_HTTP'),
-		username: env('EQUINOX_PARTNERS_USERNAME', 'VITE_PARTNERS_USERNAME'),
-		password: env('EQUINOX_PARTNERS_PASSWORD', 'VITE_PARTNERS_PASSWORD'),
-	},
-
 	// Announced to Draco on start-up, same set as the legacy site.
 	permissions: ['admin', 'manager', 'permission_1', 'permission_2'],
 }
@@ -31,7 +25,6 @@ const missing = [
 	['DRACO_HOST', process.env.DRACO_HOST ?? process.env.DRACO_URL],
 	['DRACO_API_KEY', process.env.DRACO_API_KEY],
 	['EQUINOX_PRIVATE_URL', config.privateApi.baseURL],
-	['EQUINOX_PARTNERS_URL', config.partnersApi.baseURL],
 ]
 	.filter(([, value]) => !value)
 	.map(([name]) => name)

@@ -1,4 +1,4 @@
-// Raw response shapes of the Equinox private and partner APIs, relayed unchanged by this app's
+// Raw response shapes of the Equinox private API, relayed unchanged by this app's
 // server (`server/routes.js`). Mapped to dashboard types in Equinox.mapper.ts.
 
 export interface EquinoxSessionUser {

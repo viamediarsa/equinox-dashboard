@@ -43,8 +43,8 @@ vouchers and inactive partners.
 - **Draco login** via `draco-auth`. Every page needs a Draco session (`/draco-login`,
   `/draco-logout`, `/logout`), and `/api/*` answers 401 without one. The SPA then sends the user
   to Draco login (`src/api/Api.config.ts`) and shows the signed-in user from `GET /api/auth/me`.
-- **API proxy** at `/api/*`, which forwards to the Equinox private and partner APIs with
-  credentials that never reach the browser (`server/routes.js`).
+- **API proxy** at `/api/*`, which forwards to the Equinox private API with credentials that
+  never reach the browser (`server/routes.js`). The partner API is not used.
 - **Serves the built SPA** from `dist/`.
 
 ```bash
@@ -76,13 +76,12 @@ follows the hostname as on the legacy site, or `VITE_TENANT` at build time.
 | Create voucher | `GET /api/partners/:p/type-groups/:g/new-type` → `/rewards/partners/:p/type-groups/:g/types/new`, then `POST /api/partners/:p/types` → `/rewards/partners/:p/types` |
 | Allocations / stock top-up | `POST /api/partners/:p/allocations` → `/rewards/partners/:p/allocations` (a top-up adds an allocation that runs until the voucher ends) |
 | Campaigns | `GET / POST /api/partners/:p/campaigns`, `PUT / DELETE /api/partners/:p/campaigns/:c` → same paths |
-| Customer rewards | `GET /api/partners/:p/users/:msisdn/rewards` → `/users/:msisdn/partners/:p/rewards`; `POST /api/users/:msisdn/rewards` and `.../:ref/resend-claimed-sms` → partner API |
+| Customer rewards | `GET /api/partners/:p/users/:msisdn/rewards` → `/users/:msisdn/partners/:p/rewards` |
 | Dashboard activity | `GET /api/partners/:p/metrics/rewards` → `/metrics/partners/:p/rewards`, bucketed client-side. Recent events come from each voucher's last claim/redeem time |
 
-Not available yet: creating or deleting partners, expiring vouchers and changing voucher
-dates. In live mode they show a "not available on the Equinox API yet"
-error. Awarding rewards and resending SMSes go through the partner API, whose credentials
-belong to one partner, so they act for that partner.
+Not available yet: creating or deleting partners, expiring vouchers, changing voucher dates,
+awarding rewards and resending SMSes. The private API has no routes for these. In live mode
+they show a "not available on the Equinox API yet" error.
 
 ## Sample API
 

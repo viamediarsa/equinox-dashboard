@@ -1,8 +1,6 @@
 import express from 'express'
 import { config } from './config.js'
-import { forward, partnersApi, privateApi } from './equinox.js'
-
-const SUPPORT_CHANNEL = 'SUPPORT PORTAL'
+import { forward, privateApi } from './equinox.js'
 
 const enc = encodeURIComponent
 
@@ -190,25 +188,6 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'get',
 			url: `/users/${enc(req.params.msisdn)}/partners/${enc(req.params.partner)}/rewards`,
-		}))
-	)
-
-	// The partner API identifies the partner from its credentials, so these act for the
-	// partner configured on this server.
-	router.post(
-		'/users/:msisdn/rewards',
-		forward(partnersApi, req => ({
-			method: 'post',
-			url: `/users/${enc(req.params.msisdn)}/rewards`,
-			data: { type: req.body.type, channel: req.body.channel || SUPPORT_CHANNEL },
-		}))
-	)
-	router.post(
-		'/users/:msisdn/rewards/:ref/resend-claimed-sms',
-		forward(partnersApi, req => ({
-			method: 'post',
-			url: `/users/${enc(req.params.msisdn)}/rewards/${enc(req.params.ref)}/resend-claimed-sms`,
-			data: { channel: req.body.channel || SUPPORT_CHANNEL },
 		}))
 	)
 

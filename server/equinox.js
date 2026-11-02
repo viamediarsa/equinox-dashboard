@@ -9,7 +9,6 @@ const createClient = ({ baseURL, username, password }) =>
 	})
 
 export const privateApi = createClient(config.privateApi)
-export const partnersApi = createClient(config.partnersApi)
 
 // Forwards one request to an Equinox API and relays its status and body as-is, so the client
 // sees the upstream `{ response: { status, message } }` on failures too.
