@@ -1,15 +1,13 @@
-import type { ThemeMode, ThemeState } from '../types/Theme.type'
-import { THEME_ACTIONS } from '../actions/Theme.action'
-import { getStoredTheme } from '../Theme.storage'
+import { THEME_ACTIONS, type ThemeAction } from '@/redux/actions/Theme.action'
+import type { ThemeState } from '@/redux/types/Theme.type'
 
-const initialState: ThemeState = { mode: getStoredTheme() }
+// Persisted (PERSISTED_SLICES in Root.reducer.ts).
+const initialState: ThemeState = { mode: 'light' }
 
-type Action = { type: string; payload?: unknown }
-
-export const themeReducer = (state = initialState, action: Action): ThemeState => {
+export const themeReducer = (state = initialState, action: ThemeAction): ThemeState => {
 	switch (action.type) {
 		case THEME_ACTIONS.SET_THEME:
-			return { mode: (action.payload as { mode: ThemeMode }).mode }
+			return { mode: action.payload.mode }
 
 		default:
 			return state

@@ -1,9 +1,14 @@
-import type { Campaign, CampaignPayload } from '../types/Campaign.type'
+import type { Campaign, CampaignPayload } from '@/redux/types/Campaign.type'
 
 export const CAMPAIGN_ACTIONS = {
 	FETCH_CAMPAIGNS_REQUEST: '[CAMPAIGN] - FETCH_CAMPAIGNS_REQUEST',
 	FETCH_CAMPAIGNS_SUCCESS: '[CAMPAIGN] - FETCH_CAMPAIGNS_SUCCESS',
 	FETCH_CAMPAIGNS_FAILURE: '[CAMPAIGN] - FETCH_CAMPAIGNS_FAILURE',
+
+	// One campaign with its properties (grand prize, terms), for the edit dialog.
+	FETCH_CAMPAIGN_REQUEST: '[CAMPAIGN] - FETCH_CAMPAIGN_REQUEST',
+	FETCH_CAMPAIGN_SUCCESS: '[CAMPAIGN] - FETCH_CAMPAIGN_SUCCESS',
+	FETCH_CAMPAIGN_FAILURE: '[CAMPAIGN] - FETCH_CAMPAIGN_FAILURE',
 
 	CREATE_CAMPAIGN_REQUEST: '[CAMPAIGN] - CREATE_CAMPAIGN_REQUEST',
 	UPDATE_CAMPAIGN_REQUEST: '[CAMPAIGN] - UPDATE_CAMPAIGN_REQUEST',
@@ -25,6 +30,21 @@ export const fetchCampaignsSuccess = (partnerRef: string, campaigns: Campaign[])
 
 export const fetchCampaignsFailure = (error: string) => ({
 	type: CAMPAIGN_ACTIONS.FETCH_CAMPAIGNS_FAILURE,
+	payload: { error },
+})
+
+export const fetchCampaignRequest = (partnerRef: string, campaignRef: string) => ({
+	type: CAMPAIGN_ACTIONS.FETCH_CAMPAIGN_REQUEST,
+	payload: { partnerRef, campaignRef },
+})
+
+export const fetchCampaignSuccess = (partnerRef: string, campaign: Campaign) => ({
+	type: CAMPAIGN_ACTIONS.FETCH_CAMPAIGN_SUCCESS,
+	payload: { partnerRef, campaign },
+})
+
+export const fetchCampaignFailure = (error: string) => ({
+	type: CAMPAIGN_ACTIONS.FETCH_CAMPAIGN_FAILURE,
 	payload: { error },
 })
 
@@ -56,3 +76,16 @@ export const saveCampaignFailure = (error: string) => ({
 	type: CAMPAIGN_ACTIONS.SAVE_CAMPAIGN_FAILURE,
 	payload: { error },
 })
+
+export type CampaignAction =
+	| ReturnType<typeof fetchCampaignsRequest>
+	| ReturnType<typeof fetchCampaignsSuccess>
+	| ReturnType<typeof fetchCampaignsFailure>
+	| ReturnType<typeof fetchCampaignRequest>
+	| ReturnType<typeof fetchCampaignSuccess>
+	| ReturnType<typeof fetchCampaignFailure>
+	| ReturnType<typeof createCampaignRequest>
+	| ReturnType<typeof updateCampaignRequest>
+	| ReturnType<typeof deleteCampaignRequest>
+	| ReturnType<typeof saveCampaignSuccess>
+	| ReturnType<typeof saveCampaignFailure>

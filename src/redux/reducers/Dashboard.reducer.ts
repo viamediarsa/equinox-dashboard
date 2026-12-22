@@ -1,10 +1,5 @@
-import type {
-	ActivityEvent,
-	ActivityPoint,
-	DashboardState,
-	IntervalId,
-} from '../types/Dashboard.type'
-import { DASHBOARD_ACTIONS } from '../actions/Dashboard.action'
+import { DASHBOARD_ACTIONS, type DashboardAction } from '@/redux/actions/Dashboard.action'
+import type { DashboardState } from '@/redux/types/Dashboard.type'
 
 const initialState: DashboardState = {
 	interval: '5m',
@@ -16,47 +11,28 @@ const initialState: DashboardState = {
 	error: null,
 }
 
-type Action = { type: string; payload?: unknown }
-
-export const dashboardReducer = (state = initialState, action: Action): DashboardState => {
+export const dashboardReducer = (state = initialState, action: DashboardAction): DashboardState => {
 	switch (action.type) {
 		case DASHBOARD_ACTIONS.FETCH_ACTIVITY_REQUEST:
 			return { ...state, isLoading: true, error: null }
 
-		case DASHBOARD_ACTIONS.FETCH_ACTIVITY_SUCCESS: {
-			const payload = action.payload as {
-				activity: Record<string, ActivityPoint[]>
-				recent: ActivityEvent[]
-				updatedAt: string
-			}
+		case DASHBOARD_ACTIONS.FETCH_ACTIVITY_SUCCESS:
 			return {
 				...state,
 				isLoading: false,
-				activity: payload.activity,
-				recent: payload.recent,
-				lastUpdatedAt: payload.updatedAt,
+				activity: action.payload.activity,
+				recent: action.payload.recent,
+				lastUpdatedAt: action.payload.updatedAt,
 			}
-		}
 
 		case DASHBOARD_ACTIONS.FETCH_ACTIVITY_FAILURE:
-			return {
-				...state,
-				isLoading: false,
-				error: (action.payload as { error: string }).error,
-			}
+			return { ...state, isLoading: false, error: action.payload.error }
 
 		case DASHBOARD_ACTIONS.SET_INTERVAL:
-			return {
-				...state,
-				interval: (action.payload as { interval: IntervalId }).interval,
-				activity: null,
-			}
+			return { ...state, interval: action.payload.interval, activity: null }
 
 		case DASHBOARD_ACTIONS.SET_AUTO_REFRESH:
-			return {
-				...state,
-				isAutoRefresh: (action.payload as { isAutoRefresh: boolean }).isAutoRefresh,
-			}
+			return { ...state, isAutoRefresh: action.payload.isAutoRefresh }
 
 		default:
 			return state

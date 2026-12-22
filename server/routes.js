@@ -1,8 +1,11 @@
 import express from 'express'
 import { config } from './config.js'
 import { forward, privateApi } from './equinox.js'
+import { fetchPartnerBundle, fetchPartnerBundles, fetchRewardsMetrics } from './bundles.js'
 
 const enc = encodeURIComponent
+
+const isAllowedPartner = ref => !config.filterPartner || ref === config.filterPartner
 
 // API calls answer 401 instead of redirecting, so the SPA can send the user to Draco login.
 const requireUser = (req, res, next) => {
@@ -12,7 +15,7 @@ const requireUser = (req, res, next) => {
 
 // Tenant deployments may only touch their own partner.
 const requirePartner = (req, res, next) => {
-	if (config.filterPartner && req.params.partner !== config.filterPartner) {
+	if (!isAllowedPartner(req.params.partner)) {
 		return res
 			.status(403)
 			.json({ response: { status: 403, error: true, message: 'Forbidden' } })
@@ -28,6 +31,26 @@ const emptyMetrics = (status, data) => {
 	return status === 404 || status === 204 || isMissingSummary ? { metrics: [] } : null
 }
 
+// Relays an upstream failure the same way `forward` does.
+const sendError = (res, error, label) => {
+	const status = error.response?.status ?? 502
+	console.error(`[equinox] ${label} failed (${status})`, error.response?.data ?? error.message)
+	res.status(status).json(
+		error.response?.data ?? {
+			response: { status, error: true, message: 'Equinox API is unavailable.' },
+		}
+	)
+}
+
+// Equinox reads `partner` from the body before the URL, so a body could name another partner.
+// Every forwarded body gets the partner from the URL, which requirePartner has checked.
+const bodyFor = req => ({ ...req.body, partner: req.params.partner })
+
+const unavailable = res =>
+	res
+		.status(502)
+		.json({ response: { status: 502, error: true, message: 'Equinox API is unavailable.' } })
+
 export const createApiRouter = () => {
 	const router = express.Router()
 	const partner = express.Router({ mergeParams: true })
@@ -42,17 +65,34 @@ export const createApiRouter = () => {
 		})
 	})
 
-	router.get(
-		'/partners',
-		forward(privateApi, () => ({ method: 'get', url: '/partners' }), {
-			transform: data => ({
-				...data,
-				partners: (data.partners ?? []).filter(
-					item => !config.filterPartner || item.partner?.ref === config.filterPartner
-				),
-			}),
-		})
-	)
+	// Every partner with its vouchers and failed provisions, in one response.
+	router.get('/partner-bundles', async (req, res) => {
+		try {
+			const { data } = await privateApi.get('/partners')
+			const refs = (data.partners ?? [])
+				.map(item => item.partner?.ref)
+				.filter(ref => ref && isAllowedPartner(ref))
+
+			const partners = await fetchPartnerBundles(refs)
+			if (!partners) return unavailable(res)
+
+			res.json({ partners })
+		} catch (error) {
+			sendError(res, error, 'get /partner-bundles')
+		}
+	})
+
+	// Reward metrics for `?partners=a,b`, keyed by partner ref.
+	router.get('/metrics/rewards', async (req, res) => {
+		const refs = String(req.query.partners ?? '')
+			.split(',')
+			.filter(ref => ref && isAllowedPartner(ref))
+
+		const metrics = await fetchRewardsMetrics(refs, emptyMetrics)
+		if (!metrics) return unavailable(res)
+
+		res.json({ metrics })
+	})
 
 	router.use('/partners/:partner', requirePartner, partner)
 
@@ -65,9 +105,17 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'put',
 			url: `/partners/${enc(req.params.partner)}`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
+
+	partner.get('/bundle', async (req, res) => {
+		try {
+			res.json(await fetchPartnerBundle(req.params.partner))
+		} catch (error) {
+			sendError(res, error, `get /partners/${req.params.partner}/bundle`)
+		}
+	})
 
 	// Voucher (reward type) groups, types and allocations
 	partner.get(
@@ -77,19 +125,12 @@ export const createApiRouter = () => {
 			url: `/rewards/partners/${enc(req.params.partner)}/type-groups/${enc(req.params.typeGroup)}/types/new`,
 		}))
 	)
-	partner.get(
-		'/types/:type',
-		forward(privateApi, req => ({
-			method: 'get',
-			url: `/rewards/partners/${enc(req.params.partner)}/types/${enc(req.params.type)}`,
-		}))
-	)
 	partner.post(
 		'/types',
 		forward(privateApi, req => ({
 			method: 'post',
 			url: `/rewards/partners/${enc(req.params.partner)}/types`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
 	partner.post(
@@ -97,7 +138,7 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'post',
 			url: `/rewards/partners/${enc(req.params.partner)}/allocations`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
 
@@ -107,7 +148,7 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'post',
 			url: `/partners/${enc(req.params.partner)}/templates`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
 	partner.put(
@@ -115,7 +156,7 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'put',
 			url: `/partners/${enc(req.params.partner)}/templates/${enc(req.params.template)}`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
 	partner.delete(
@@ -139,7 +180,15 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'post',
 			url: `/partners/${enc(req.params.partner)}/campaigns`,
-			data: req.body,
+			data: bodyFor(req),
+		}))
+	)
+	// One campaign with its properties (grand prize, terms), for the edit dialog.
+	partner.get(
+		'/campaigns/:campaign',
+		forward(privateApi, req => ({
+			method: 'get',
+			url: `/partners/${enc(req.params.partner)}/campaigns/${enc(req.params.campaign)}`,
 		}))
 	)
 	partner.put(
@@ -147,7 +196,7 @@ export const createApiRouter = () => {
 		forward(privateApi, req => ({
 			method: 'put',
 			url: `/partners/${enc(req.params.partner)}/campaigns/${enc(req.params.campaign)}`,
-			data: req.body,
+			data: bodyFor(req),
 		}))
 	)
 	partner.delete(
@@ -160,27 +209,11 @@ export const createApiRouter = () => {
 
 	// Reports and customers
 	partner.get(
-		'/metrics/rewards',
-		forward(
-			privateApi,
-			req => ({ method: 'get', url: `/metrics/partners/${enc(req.params.partner)}/rewards` }),
-			{ onError: emptyMetrics }
-		)
-	)
-	partner.get(
 		'/reports/allocation-stock',
 		forward(privateApi, req => ({
 			method: 'get',
 			url: `/reports/partners/${enc(req.params.partner)}/allocationStock`,
 			params: { onlyActiveAllocations: req.query.onlyActiveAllocations !== 'false' },
-		}))
-	)
-	// Rewards whose automatic provisioning failed. Equinox leaves `rewards` out when none failed.
-	partner.get(
-		'/provision-errors',
-		forward(privateApi, req => ({
-			method: 'get',
-			url: `/rewards/partners/${enc(req.params.partner)}/autoProvisionErrors`,
 		}))
 	)
 	partner.get(

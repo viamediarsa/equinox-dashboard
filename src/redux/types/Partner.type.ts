@@ -132,40 +132,6 @@ export interface VoucherDates {
 	end_at: string
 }
 
-export interface ChangeLogEntry {
-	id: string
-	partner_ref: string
-	message: string
-	created_at: string
-}
-
-export interface PartnersApiResponseSuccess {
-	success: true
-	partners: Partner[]
-}
-
-export interface PartnersApiResponseFailure {
-	success: false
-}
-
-export type PartnersApiResponse = PartnersApiResponseSuccess | PartnersApiResponseFailure
-
-export interface PartnerApiResponseSuccess {
-	success: true
-	partner: Partner
-}
-
-export interface PartnerApiResponseFailure {
-	success: false
-	message?: string
-}
-
-export type PartnerApiResponse = PartnerApiResponseSuccess | PartnerApiResponseFailure
-
-export interface DeletePartnerApiResponse {
-	success: boolean
-}
-
 // One allocation of a voucher in the stock report.
 export interface StockReportRow {
 	voucher_ref: string
@@ -187,21 +153,8 @@ export interface StockReportRow {
 	last_redeemed_at: string | null
 }
 
-export interface StockReportApiResponseSuccess {
-	success: true
-	rows: StockReportRow[]
-}
-
-export interface StockReportApiResponseFailure {
-	success: false
-	message?: string
-}
-
-export type StockReportApiResponse = StockReportApiResponseSuccess | StockReportApiResponseFailure
-
 export interface PartnersState {
 	partners: Partner[] | null
-	changeLog: ChangeLogEntry[]
 	isLoading: boolean
 	isSaving: boolean
 	isDownloadingReport: boolean

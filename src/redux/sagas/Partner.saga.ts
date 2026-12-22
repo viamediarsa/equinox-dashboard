@@ -1,98 +1,123 @@
+import { addDays } from 'date-fns'
 import { call, put, select, takeEvery, takeLatest } from 'redux-saga/effects'
-import { TENANT_PARTNER_REF } from '@/api/Endpoints'
-import { PartnerService } from '@/api/services/Partner.service'
+import { apiDelete, apiGet, apiPost, apiPut, ApiError, errorMessage } from '@/api/Api.handler'
+import { PARTNER_ENDPOINTS } from '@/api/endpoints/Partner.endpoints'
+import { EquinoxMapper } from '@/api/Equinox.mapper'
+import type {
+	EquinoxAllocationStockResponse,
+	EquinoxNewTypeResponse,
+	EquinoxPartnerBundle,
+	EquinoxPartnerBundlesResponse,
+} from '@/api/Equinox.type'
+import { ENV } from '@/config/Env'
+import { Health } from '@/utils/Health'
 import { navigate } from '@/utils/Navigator'
 import { Reports } from '@/utils/Reports'
-import { setStoredChangeLog } from '../Partner.storage'
-import type {
-	ChangeLogEntry,
-	CreatePartnerPayload,
-	DeletePartnerApiResponse,
-	PartnerApiResponse,
-	PartnerSettings,
-	PartnersApiResponse,
-	StockReportApiResponse,
-	CreateAllocationPayload,
-	CreateVoucherPayload,
-	TemplatePayload,
-	VoucherDates,
-} from '../types/Partner.type'
-import type { RootState } from '../types/Root.type'
+import { notAvailableYet } from './Saga.helper'
+import type { CreateAllocationPayload, Partner, StockReportRow } from '@/redux/types/Partner.type'
+import type { RootState } from '@/redux/types/Root.type'
 import {
 	PARTNER_ACTIONS,
 	fetchPartnersSuccess,
 	fetchPartnersFailure,
 	savePartnerSuccess,
-	removePartnerSuccess,
 	savePartnerFailure,
-	addChangeLogEntry,
 	downloadStockReportDone,
-} from '../actions/Partner.action'
-import { addSystemNotification } from '../actions/Notification.action'
+	type createAllocationRequest,
+	type createPartnerRequest,
+	type createTemplateRequest,
+	type createVoucherRequest,
+	type deletePartnerRequest,
+	type deleteTemplateRequest,
+	type downloadStockReportRequest,
+	type expireVoucherRequest,
+	type topUpVoucherStockRequest,
+	type updatePartnerSettingsRequest,
+	type updateTemplateRequest,
+	type updateVoucherDatesRequest,
+} from '@/redux/actions/Partner.action'
+import { addChangeLogEntry } from '@/redux/actions/ChangeLog.action'
+import { addSystemNotification } from '@/redux/actions/Notification.action'
 
-type PartnerAction<T> = { type: string; payload: T }
+const VOUCHER_VALUE_UNIT = 'zar'
+const TOP_UP_DEFAULT_DAYS = 90
 
-function* handleFetchPartnersRequest() {
+const toPartner = (bundle: EquinoxPartnerBundle): Partner =>
+	EquinoxMapper.toPartner(
+		bundle.partner,
+		bundle.typeDetails,
+		EquinoxMapper.countProvisionErrors(bundle.provisionErrors)
+	)
+
+// A request for a feature the Equinox private API has no route for yet.
+const notAvailable = (feature: string) => () =>
+	Promise.reject(new ApiError(notAvailableYet(feature), null))
+
+const selectPartner = (partnerRef: string) => (state: RootState) =>
+	state.partners.partners?.find(partner => partner.ref === partnerRef) ?? null
+
+// The server gathers the partner, its voucher details and failed provisions in one request.
+function* loadPartner(partnerRef: string) {
+	const bundle: EquinoxPartnerBundle = yield call(
+		apiGet<EquinoxPartnerBundle>,
+		PARTNER_ENDPOINTS.BUNDLE(partnerRef)
+	)
+
+	return toPartner(bundle)
+}
+
+function* handleFetchPartners() {
 	try {
-		const response: PartnersApiResponse = yield call(PartnerService.getPartners)
-
-		if (!response.success) {
-			yield put(fetchPartnersFailure('Could not load partners right now. Please try again.'))
-			return
-		}
+		// One request: the server loads every partner (only its tenant partner, if it has one).
+		const response: EquinoxPartnerBundlesResponse = yield call(
+			apiGet<EquinoxPartnerBundlesResponse>,
+			PARTNER_ENDPOINTS.BUNDLES()
+		)
+		const partners = response.partners.map(toPartner)
 
 		yield put(
 			fetchPartnersSuccess(
-				TENANT_PARTNER_REF
-					? response.partners.filter(partner => partner.ref === TENANT_PARTNER_REF)
-					: response.partners
+				ENV.FILTER_PARTNER
+					? partners.filter(partner => partner.ref === ENV.FILTER_PARTNER)
+					: partners
 			)
 		)
-	} catch {
-		yield put(fetchPartnersFailure('Could not load partners right now. Please try again.'))
+	} catch (error) {
+		yield put(fetchPartnersFailure(errorMessage(error, 'Could not load partners.')))
 	}
 }
 
+// Runs a change on the Equinox API, then reloads the partner so the store gets fresh data.
+// Returns whether it worked.
 function* savePartner(
-	request: () => Promise<PartnerApiResponse>,
+	request: () => Promise<unknown>,
 	partnerRef: string,
 	successTitle: string,
 	changeMessage: string,
 	errorTitle: string
 ) {
 	try {
-		const response: PartnerApiResponse = yield call(request)
+		yield call(request)
+		const partner: Partner = yield call(loadPartner, partnerRef)
 
-		if (!response.success) {
-			const message = response.message ?? 'Please try again.'
-			yield put(savePartnerFailure(message))
-			yield put(addSystemNotification({ type: 'error', title: errorTitle, message }))
-			return false
-		}
-
-		yield put(savePartnerSuccess(response.partner))
+		yield put(savePartnerSuccess(partner))
 		yield put(addChangeLogEntry({ partner_ref: partnerRef, message: changeMessage }))
 		yield put(addSystemNotification({ type: 'success', title: successTitle }))
 		return true
-	} catch {
-		yield put(savePartnerFailure('Please try again.'))
-		yield put(
-			addSystemNotification({
-				type: 'error',
-				title: errorTitle,
-				message: 'Please try again.',
-			})
-		)
+	} catch (error) {
+		const message = errorMessage(error, 'Please try again.')
+		yield put(savePartnerFailure(message))
+		yield put(addSystemNotification({ type: 'error', title: errorTitle, message }))
 		return false
 	}
 }
 
-function* handleCreatePartnerRequest(action: PartnerAction<CreatePartnerPayload>) {
+function* handleCreatePartner(action: ReturnType<typeof createPartnerRequest>) {
 	const partner = action.payload
 
 	const isSaved: boolean = yield call(
 		savePartner,
-		() => PartnerService.createPartner(partner),
+		notAvailable('Creating partners'),
 		partner.ref,
 		`${partner.name} created`,
 		'Partner created',
@@ -102,43 +127,31 @@ function* handleCreatePartnerRequest(action: PartnerAction<CreatePartnerPayload>
 	if (isSaved) navigate(`/partners/${partner.ref}`)
 }
 
-function* handleDeletePartnerRequest(action: PartnerAction<{ partnerRef: string }>) {
-	const { partnerRef } = action.payload
-
-	try {
-		const response: DeletePartnerApiResponse = yield call(
-			PartnerService.deletePartner,
-			partnerRef
-		)
-
-		if (!response.success) {
-			yield put(savePartnerFailure('Could not delete this partner. Please try again.'))
-			return
-		}
-
-		yield put(removePartnerSuccess(partnerRef))
-		yield put(addSystemNotification({ type: 'success', title: 'Partner deleted' }))
-		navigate('/partners')
-	} catch {
-		yield put(savePartnerFailure('Could not delete this partner. Please try again.'))
-		yield put(
-			addSystemNotification({
-				type: 'error',
-				title: 'Could not delete partner',
-				message: 'Please try again.',
-			})
-		)
-	}
+function* handleDeletePartner(action: ReturnType<typeof deletePartnerRequest>) {
+	yield call(
+		savePartner,
+		notAvailable('Deleting partners'),
+		action.payload.partnerRef,
+		'Partner deleted',
+		'Partner deleted',
+		'Could not delete partner'
+	)
 }
 
-function* handleUpdatePartnerSettingsRequest(
-	action: PartnerAction<{ partnerRef: string; settings: PartnerSettings }>
-) {
+function* handleUpdatePartnerSettings(action: ReturnType<typeof updatePartnerSettingsRequest>) {
 	const { partnerRef, settings } = action.payload
+	// Equinox needs the name and currency on every update; they are sent back unchanged.
+	const partner: Partner | null = yield select(selectPartner(partnerRef))
 
 	yield call(
 		savePartner,
-		() => PartnerService.updateSettings(partnerRef, settings),
+		() =>
+			partner
+				? apiPut(
+						PARTNER_ENDPOINTS.PARTNER(partnerRef),
+						EquinoxMapper.fromPartnerSettings(partner, settings)
+					)
+				: Promise.reject(new ApiError('This partner is not loaded.', null)),
 		partnerRef,
 		'Settings saved',
 		'Partner settings updated',
@@ -146,14 +159,18 @@ function* handleUpdatePartnerSettingsRequest(
 	)
 }
 
-function* handleCreateTemplateRequest(
-	action: PartnerAction<{ partnerRef: string; template: TemplatePayload }>
-) {
+function* handleCreateTemplate(action: ReturnType<typeof createTemplateRequest>) {
 	const { partnerRef, template } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.createTemplate(partnerRef, template),
+		() =>
+			apiPost(PARTNER_ENDPOINTS.TEMPLATES(partnerRef), {
+				parent: 'PARTNER',
+				parentRef: partnerRef,
+				type: template.type,
+				value: template.value,
+			}),
 		partnerRef,
 		'Template created',
 		`${template.type} template created`,
@@ -161,14 +178,18 @@ function* handleCreateTemplateRequest(
 	)
 }
 
-function* handleUpdateTemplateRequest(
-	action: PartnerAction<{ partnerRef: string; templateRef: string; template: TemplatePayload }>
-) {
+function* handleUpdateTemplate(action: ReturnType<typeof updateTemplateRequest>) {
 	const { partnerRef, templateRef, template } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.updateTemplate(partnerRef, templateRef, template),
+		() =>
+			apiPut(PARTNER_ENDPOINTS.TEMPLATE(partnerRef, templateRef), {
+				parent: 'PARTNER',
+				parentRef: partnerRef,
+				type: template.type,
+				value: template.value,
+			}),
 		partnerRef,
 		'Template saved',
 		`${template.type} template updated`,
@@ -176,14 +197,12 @@ function* handleUpdateTemplateRequest(
 	)
 }
 
-function* handleDeleteTemplateRequest(
-	action: PartnerAction<{ partnerRef: string; templateRef: string }>
-) {
+function* handleDeleteTemplate(action: ReturnType<typeof deleteTemplateRequest>) {
 	const { partnerRef, templateRef } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.deleteTemplate(partnerRef, templateRef),
+		() => apiDelete(PARTNER_ENDPOINTS.TEMPLATE(partnerRef, templateRef)),
 		partnerRef,
 		'Template deleted',
 		`Template ${templateRef} deleted`,
@@ -191,14 +210,41 @@ function* handleDeleteTemplateRequest(
 	)
 }
 
-function* handleCreateVoucherRequest(
-	action: PartnerAction<{ partnerRef: string; voucher: CreateVoucherPayload }>
-) {
+// Equinox names a new type's partner properties after a key like `<base>[value]`, which the
+// type group's "new type" template tells us.
+const createVoucher = async (
+	partnerRef: string,
+	voucher: ReturnType<typeof createVoucherRequest>['payload']['voucher']
+) => {
+	const template = await apiGet<EquinoxNewTypeResponse>(
+		PARTNER_ENDPOINTS.NEW_TYPE(partnerRef, voucher.group_id)
+	)
+	const baseName = template.properties?.[0]?.name.split('[')[0]
+
+	if (!baseName) throw new ApiError('This voucher group has no type template.', 422)
+
+	return apiPost(PARTNER_ENDPOINTS.TYPES(partnerRef), {
+		typeGroup: voucher.group_id,
+		validity: voucher.validity,
+		validityUnit: voucher.validity_unit,
+		marketValue: voucher.market_value.toFixed(2),
+		userCost: voucher.user_cost.toFixed(2),
+		partnerCost: voucher.partner_cost.toFixed(2),
+		claimableHours: voucher.claimable_hours,
+		[baseName]: {
+			value: String(Math.trunc(voucher.market_value)),
+			valueUnit: VOUCHER_VALUE_UNIT,
+			campaignId: voucher.campaign_ref,
+		},
+	})
+}
+
+function* handleCreateVoucher(action: ReturnType<typeof createVoucherRequest>) {
 	const { partnerRef, voucher } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.createVoucher(partnerRef, voucher),
+		() => createVoucher(partnerRef, voucher),
 		partnerRef,
 		`${voucher.name} created`,
 		`Voucher ${voucher.name} created`,
@@ -206,20 +252,28 @@ function* handleCreateVoucherRequest(
 	)
 }
 
-function* handleCreateAllocationRequest(
-	action: PartnerAction<{
-		partnerRef: string
-		voucherRef: string
-		allocation: CreateAllocationPayload
-	}>
-) {
+const createAllocation = (
+	partnerRef: string,
+	voucherRef: string,
+	allocation: CreateAllocationPayload
+) =>
+	apiPost(PARTNER_ENDPOINTS.ALLOCATIONS(partnerRef), {
+		typeRef: voucherRef,
+		startAt: allocation.start_at,
+		endAt: allocation.end_at,
+		unlimited: allocation.available === null,
+		available: allocation.available === null ? '' : String(allocation.available),
+		autoProvision: true,
+	})
+
+function* handleCreateAllocation(action: ReturnType<typeof createAllocationRequest>) {
 	const { partnerRef, voucherRef, allocation } = action.payload
 	const size =
 		allocation.available === null ? 'unlimited' : allocation.available.toLocaleString('en-US')
 
 	yield call(
 		savePartner,
-		() => PartnerService.createAllocation(partnerRef, voucherRef, allocation),
+		() => createAllocation(partnerRef, voucherRef, allocation),
 		partnerRef,
 		'Allocation created',
 		`${voucherRef} allocation added (${size})`,
@@ -227,14 +281,12 @@ function* handleCreateAllocationRequest(
 	)
 }
 
-function* handleExpireVoucherRequest(
-	action: PartnerAction<{ partnerRef: string; voucherRef: string }>
-) {
+function* handleExpireVoucher(action: ReturnType<typeof expireVoucherRequest>) {
 	const { partnerRef, voucherRef } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.expireVoucher(partnerRef, voucherRef),
+		notAvailable('Expiring vouchers'),
 		partnerRef,
 		'Voucher expired',
 		`${voucherRef} expired`,
@@ -242,14 +294,12 @@ function* handleExpireVoucherRequest(
 	)
 }
 
-function* handleUpdateVoucherDatesRequest(
-	action: PartnerAction<{ partnerRef: string; voucherRef: string; dates: VoucherDates }>
-) {
+function* handleUpdateVoucherDates(action: ReturnType<typeof updateVoucherDatesRequest>) {
 	const { partnerRef, voucherRef, dates } = action.payload
 
 	yield call(
 		savePartner,
-		() => PartnerService.updateVoucherDates(partnerRef, voucherRef, dates),
+		notAvailable('Changing voucher dates'),
 		partnerRef,
 		'Dates updated',
 		`${voucherRef} dates set to ${dates.start_at.slice(0, 10)} → ${dates.end_at.slice(0, 10)}`,
@@ -257,14 +307,28 @@ function* handleUpdateVoucherDatesRequest(
 	)
 }
 
-function* handleTopUpVoucherStockRequest(
-	action: PartnerAction<{ partnerRef: string; voucherRef: string; amount: number }>
-) {
+// Equinox has no stock top-up, so a top-up is a new allocation running to the voucher's end.
+function* handleTopUpVoucherStock(action: ReturnType<typeof topUpVoucherStockRequest>) {
 	const { partnerRef, voucherRef, amount } = action.payload
+	const partner: Partner | null = yield select(selectPartner(partnerRef))
+	const voucher = partner
+		? Health.getVouchers(partner).find(item => item.ref === voucherRef)
+		: null
+
+	const now = new Date()
+	const endAt =
+		voucher?.end_at && new Date(voucher.end_at) > now
+			? voucher.end_at
+			: addDays(now, TOP_UP_DEFAULT_DAYS).toISOString()
 
 	yield call(
 		savePartner,
-		() => PartnerService.topUpVoucherStock(partnerRef, voucherRef, amount),
+		() =>
+			createAllocation(partnerRef, voucherRef, {
+				start_at: now.toISOString(),
+				end_at: endAt,
+				available: amount,
+			}),
 		partnerRef,
 		'Stock topped up',
 		`${voucherRef} stock topped up by ${amount.toLocaleString('en-US')}`,
@@ -272,30 +336,18 @@ function* handleTopUpVoucherStockRequest(
 	)
 }
 
-function* handleDownloadStockReportRequest(
-	action: PartnerAction<{ partnerRef: string; partnerName: string }>
-) {
+function* handleDownloadStockReport(action: ReturnType<typeof downloadStockReportRequest>) {
 	const { partnerRef, partnerName } = action.payload
-	const errorTitle = 'Could not download stock report'
 
 	try {
-		const response: StockReportApiResponse = yield call(
-			PartnerService.getStockReport,
-			partnerRef
+		const response: EquinoxAllocationStockResponse = yield call(
+			apiGet<EquinoxAllocationStockResponse>,
+			PARTNER_ENDPOINTS.STOCK_REPORT(partnerRef),
+			{ onlyActiveAllocations: true }
 		)
+		const rows: StockReportRow[] = (response.report ?? []).map(EquinoxMapper.toStockReportRow)
 
-		if (!response.success) {
-			yield put(
-				addSystemNotification({
-					type: 'error',
-					title: errorTitle,
-					message: response.message ?? 'Please try again.',
-				})
-			)
-			return
-		}
-
-		if (response.rows.length === 0) {
+		if (rows.length === 0) {
 			yield put(
 				addSystemNotification({
 					type: 'info',
@@ -308,15 +360,15 @@ function* handleDownloadStockReportRequest(
 
 		yield call(
 			Reports.downloadCsv,
-			Reports.toStockReportCsv(response.rows),
+			Reports.toStockReportCsv(rows),
 			Reports.stockReportFilename(partnerName)
 		)
-	} catch {
+	} catch (error) {
 		yield put(
 			addSystemNotification({
 				type: 'error',
-				title: errorTitle,
-				message: 'Please try again.',
+				title: 'Could not download stock report',
+				message: errorMessage(error, 'Please try again.'),
 			})
 		)
 	} finally {
@@ -324,30 +376,18 @@ function* handleDownloadStockReportRequest(
 	}
 }
 
-function* handlePersistChangeLog() {
-	const changeLog: ChangeLogEntry[] = yield select((state: RootState) => state.partners.changeLog)
-	yield call(setStoredChangeLog, changeLog)
-}
-
 export function* partnerSaga() {
-	yield takeLatest(PARTNER_ACTIONS.FETCH_PARTNERS_REQUEST, handleFetchPartnersRequest)
-	yield takeLatest(PARTNER_ACTIONS.CREATE_PARTNER_REQUEST, handleCreatePartnerRequest)
-	yield takeLatest(PARTNER_ACTIONS.DELETE_PARTNER_REQUEST, handleDeletePartnerRequest)
-	yield takeLatest(
-		PARTNER_ACTIONS.UPDATE_PARTNER_SETTINGS_REQUEST,
-		handleUpdatePartnerSettingsRequest
-	)
-	yield takeEvery(PARTNER_ACTIONS.CREATE_TEMPLATE_REQUEST, handleCreateTemplateRequest)
-	yield takeEvery(PARTNER_ACTIONS.UPDATE_TEMPLATE_REQUEST, handleUpdateTemplateRequest)
-	yield takeEvery(PARTNER_ACTIONS.DELETE_TEMPLATE_REQUEST, handleDeleteTemplateRequest)
-	yield takeEvery(PARTNER_ACTIONS.CREATE_VOUCHER_REQUEST, handleCreateVoucherRequest)
-	yield takeEvery(PARTNER_ACTIONS.CREATE_ALLOCATION_REQUEST, handleCreateAllocationRequest)
-	yield takeEvery(PARTNER_ACTIONS.EXPIRE_VOUCHER_REQUEST, handleExpireVoucherRequest)
-	yield takeEvery(PARTNER_ACTIONS.UPDATE_VOUCHER_DATES_REQUEST, handleUpdateVoucherDatesRequest)
-	yield takeEvery(PARTNER_ACTIONS.TOP_UP_VOUCHER_STOCK_REQUEST, handleTopUpVoucherStockRequest)
-	yield takeLatest(
-		PARTNER_ACTIONS.DOWNLOAD_STOCK_REPORT_REQUEST,
-		handleDownloadStockReportRequest
-	)
-	yield takeEvery(PARTNER_ACTIONS.ADD_CHANGE_LOG_ENTRY, handlePersistChangeLog)
+	yield takeLatest(PARTNER_ACTIONS.FETCH_PARTNERS_REQUEST, handleFetchPartners)
+	yield takeLatest(PARTNER_ACTIONS.CREATE_PARTNER_REQUEST, handleCreatePartner)
+	yield takeLatest(PARTNER_ACTIONS.DELETE_PARTNER_REQUEST, handleDeletePartner)
+	yield takeLatest(PARTNER_ACTIONS.UPDATE_PARTNER_SETTINGS_REQUEST, handleUpdatePartnerSettings)
+	yield takeEvery(PARTNER_ACTIONS.CREATE_TEMPLATE_REQUEST, handleCreateTemplate)
+	yield takeEvery(PARTNER_ACTIONS.UPDATE_TEMPLATE_REQUEST, handleUpdateTemplate)
+	yield takeEvery(PARTNER_ACTIONS.DELETE_TEMPLATE_REQUEST, handleDeleteTemplate)
+	yield takeEvery(PARTNER_ACTIONS.CREATE_VOUCHER_REQUEST, handleCreateVoucher)
+	yield takeEvery(PARTNER_ACTIONS.CREATE_ALLOCATION_REQUEST, handleCreateAllocation)
+	yield takeEvery(PARTNER_ACTIONS.EXPIRE_VOUCHER_REQUEST, handleExpireVoucher)
+	yield takeEvery(PARTNER_ACTIONS.UPDATE_VOUCHER_DATES_REQUEST, handleUpdateVoucherDates)
+	yield takeEvery(PARTNER_ACTIONS.TOP_UP_VOUCHER_STOCK_REQUEST, handleTopUpVoucherStock)
+	yield takeLatest(PARTNER_ACTIONS.DOWNLOAD_STOCK_REPORT_REQUEST, handleDownloadStockReport)
 }

@@ -11,23 +11,19 @@ export interface Campaign {
 	}
 }
 
-export type CampaignPayload = Omit<Campaign, 'ref' | 'conversion' | 'is_default'>
-
-export interface CampaignsApiResponseSuccess {
-	success: true
-	campaigns: Campaign[]
+// Equinox requires both dates on every create and update.
+export type CampaignPayload = {
+	name: string
+	start_at: string
+	end_at: string
+	properties: Campaign['properties']
 }
-
-export interface CampaignsApiResponseFailure {
-	success: false
-	message?: string
-}
-
-export type CampaignsApiResponse = CampaignsApiResponseSuccess | CampaignsApiResponseFailure
 
 export interface CampaignsState {
 	byPartner: Record<string, Campaign[]>
 	isLoading: boolean
 	isSaving: boolean
+	// The campaign whose details (grand prize, terms) are loading for the edit dialog.
+	loadingRef: string | null
 	error: string | null
 }

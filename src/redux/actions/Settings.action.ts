@@ -1,22 +1,13 @@
-import type { Settings } from '../types/Settings.type'
+import type { Settings } from '@/redux/types/Settings.type'
 
 export const SETTINGS_ACTIONS = {
-	SAVE_SETTINGS_REQUEST: '[SETTINGS] - SAVE_SETTINGS_REQUEST',
-	SAVE_SETTINGS_SUCCESS: '[SETTINGS] - SAVE_SETTINGS_SUCCESS',
-	SAVE_SETTINGS_FAILURE: '[SETTINGS] - SAVE_SETTINGS_FAILURE',
+	SAVE_SETTINGS: '[SETTINGS] - SAVE_SETTINGS',
 } as const
 
-export const saveSettingsRequest = (settings: Settings) => ({
-	type: SETTINGS_ACTIONS.SAVE_SETTINGS_REQUEST,
-	payload: settings,
+// Settings live in the store and redux-persist saves them, so saving needs no API call.
+export const saveSettings = (settings: Settings) => ({
+	type: SETTINGS_ACTIONS.SAVE_SETTINGS,
+	payload: { settings },
 })
 
-export const saveSettingsSuccess = (settings: Settings) => ({
-	type: SETTINGS_ACTIONS.SAVE_SETTINGS_SUCCESS,
-	payload: settings,
-})
-
-export const saveSettingsFailure = (error: string) => ({
-	type: SETTINGS_ACTIONS.SAVE_SETTINGS_FAILURE,
-	payload: { error },
-})
+export type SettingsAction = ReturnType<typeof saveSettings>

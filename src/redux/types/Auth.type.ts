@@ -1,4 +1,5 @@
-export interface AuthUser {
+// The Draco user, from GET /api/auth/me.
+export type AuthUser = {
 	name: string
 	surname: string
 	email: string
@@ -6,22 +7,9 @@ export interface AuthUser {
 	permissions: string[]
 }
 
-export interface SessionApiResponseSuccess {
-	success: true
-	user: AuthUser
-	tenant_partner: string | null
-}
-
-export interface SessionApiResponseFailure {
-	success: false
-	// The Draco session is missing or expired; the user has to sign in again.
-	isUnauthorized?: boolean
-}
-
-export type SessionApiResponse = SessionApiResponseSuccess | SessionApiResponseFailure
-
-export interface AuthState {
+export type AuthState = {
 	user: AuthUser | null
+	// Set on single-partner (tenant) deployments.
 	tenantPartner: string | null
 	isLoading: boolean
 	error: string | null

@@ -1,6 +1,7 @@
-import type { AuthState, AuthUser } from '../types/Auth.type'
-import { AUTH_ACTIONS } from '../actions/Auth.action'
+import { AUTH_ACTIONS, type AuthAction } from '@/redux/actions/Auth.action'
+import type { AuthState } from '@/redux/types/Auth.type'
 
+// Not persisted: the Draco session cookie is the source of truth, checked on every load.
 const initialState: AuthState = {
 	user: null,
 	tenantPartner: null,
@@ -8,27 +9,21 @@ const initialState: AuthState = {
 	error: null,
 }
 
-type Action = { type: string; payload?: unknown }
-
-export const authReducer = (state = initialState, action: Action): AuthState => {
+export const authReducer = (state = initialState, action: AuthAction): AuthState => {
 	switch (action.type) {
 		case AUTH_ACTIONS.FETCH_SESSION_REQUEST:
 			return { ...state, isLoading: true, error: null }
 
-		case AUTH_ACTIONS.FETCH_SESSION_SUCCESS: {
-			const { user, tenantPartner } = action.payload as {
-				user: AuthUser | null
-				tenantPartner: string | null
-			}
-			return { ...state, user, tenantPartner, isLoading: false }
-		}
-
-		case AUTH_ACTIONS.FETCH_SESSION_FAILURE:
+		case AUTH_ACTIONS.FETCH_SESSION_SUCCESS:
 			return {
 				...state,
+				user: action.payload.user,
+				tenantPartner: action.payload.tenantPartner,
 				isLoading: false,
-				error: (action.payload as { error: string }).error,
 			}
+
+		case AUTH_ACTIONS.FETCH_SESSION_FAILURE:
+			return { ...state, isLoading: false, error: action.payload.error }
 
 		default:
 			return state

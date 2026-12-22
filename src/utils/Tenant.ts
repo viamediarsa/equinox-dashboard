@@ -1,3 +1,5 @@
+import { ENV } from '@/config/Env'
+
 // Per-tenant branding, as on the legacy site: ViaMedia runs the shared admin, MTN its own.
 
 export type TenantId = 'viamedia' | 'mtn'
@@ -28,7 +30,7 @@ const isTenantId = (value: string): value is TenantId => value in TENANTS
 
 // VITE_TENANT wins; otherwise MTN hosts get MTN branding and everything else ViaMedia.
 const detectTenantId = (): TenantId => {
-	const override = (import.meta.env.VITE_TENANT ?? '').toLowerCase()
+	const override = ENV.TENANT
 	if (isTenantId(override)) return override
 
 	return /(^|\.)mtn\.com$/i.test(window.location.hostname) ? 'mtn' : 'viamedia'

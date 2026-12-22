@@ -6,9 +6,11 @@ COPY package*.json ./
 RUN npm install
 COPY . .
 
-# Optional build-time branding override (viamedia | mtn); otherwise detected from the hostname.
+# Optional build-time values: branding (viamedia | mtn, else detected from the hostname) and GTM.
 ARG VITE_TENANT=
+ARG VITE_GTM_ID=
 ENV VITE_TENANT=$VITE_TENANT
+ENV VITE_GTM_ID=$VITE_GTM_ID
 
 RUN npm run build
 

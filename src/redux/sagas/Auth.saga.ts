@@ -1,31 +1,29 @@
 import { call, put, takeLatest } from 'redux-saga/effects'
-import { AuthService } from '@/api/services/Auth.service'
-import type { SessionApiResponse } from '../types/Auth.type'
-import { AUTH_ACTIONS, fetchSessionSuccess, fetchSessionFailure } from '../actions/Auth.action'
+import { apiGet, ApiError, errorMessage } from '@/api/Api.handler'
+import { AUTH_ENDPOINTS } from '@/api/endpoints/Auth.endpoints'
+import type { EquinoxSessionResponse } from '@/api/Equinox.type'
+import { AUTH_ACTIONS, fetchSessionSuccess, fetchSessionFailure } from '@/redux/actions/Auth.action'
 
-function* handleFetchSessionRequest() {
+function* handleFetchSession() {
 	try {
-		const response: SessionApiResponse | null = yield call(AuthService.getSession)
-
-		if (response === null) {
-			yield put(fetchSessionSuccess(null, null))
-			return
-		}
-
-		// On a 401 the API client is already redirecting to Draco login.
-		if (!response.success) {
-			if (!response.isUnauthorized) {
-				yield put(fetchSessionFailure('Could not load your session. Please try again.'))
-			}
-			return
-		}
+		const response: EquinoxSessionResponse = yield call(
+			apiGet<EquinoxSessionResponse>,
+			AUTH_ENDPOINTS.SESSION()
+		)
 
 		yield put(fetchSessionSuccess(response.user, response.tenant_partner))
-	} catch {
-		yield put(fetchSessionFailure('Could not load your session. Please try again.'))
+	} catch (error) {
+		// On a 401 the app is already on its way to Draco login.
+		if (error instanceof ApiError && error.status === 401) return
+
+		yield put(
+			fetchSessionFailure(
+				errorMessage(error, 'Could not load your session. Please try again.')
+			)
+		)
 	}
 }
 
 export function* authSaga() {
-	yield takeLatest(AUTH_ACTIONS.FETCH_SESSION_REQUEST, handleFetchSessionRequest)
+	yield takeLatest(AUTH_ACTIONS.FETCH_SESSION_REQUEST, handleFetchSession)
 }

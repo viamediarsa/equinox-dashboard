@@ -1,38 +1,33 @@
-import axios, { isAxiosError } from 'axios'
-import { getStoredSettings } from '@/redux/Settings.storage'
-import { sampleAdapter } from './Sample.adapter'
-import { DRACO_LOGIN_URL } from './Endpoints'
+import axios from 'axios'
+import { ENV } from '@/config/Env'
 
-let apiBaseUrl = getStoredSettings().api_base_url.trim()
-
+// The one axios instance the whole app uses. ENV.API_URL is normally `/api`, this app's server.
 export const apiClient = axios.create({
+	baseURL: ENV.API_URL,
+	// The server gathers every partner and voucher in one call, which can take a while.
+	timeout: 60_000,
 	headers: {
 		'Content-Type': 'application/json',
 		Accept: 'application/json',
 	},
 })
 
-export const setApiBaseUrl = (url: string) => {
-	apiBaseUrl = url.trim()
+// Where the logged-in user's token comes from, for APIs that use one.
+// Equinox signs in with a Draco session cookie instead, so main.tsx sets no getter here.
+let tokenGetter: (() => string | null) | null = null
+
+export const setTokenGetter = (getter: () => string | null) => {
+	tokenGetter = getter
 }
 
-export const isSampleMode = () => apiBaseUrl.length === 0
+export const getAuthToken = (): string | null => tokenGetter?.() ?? null
 
-apiClient.interceptors.request.use(config => {
-	if (isSampleMode()) {
-		config.adapter = sampleAdapter
-		return config
-	}
+// What to do when an auth: true request comes back 401 (session expired / missing).
+// main.tsx sets this to send the user to Draco login.
+let onUnauthorized: (() => void) | null = null
 
-	config.baseURL = apiBaseUrl
-	return config
-})
+export const setOnUnauthorized = (handler: () => void) => {
+	onUnauthorized = handler
+}
 
-// A 401 means the Draco session is missing or expired: sign in again and come back here.
-apiClient.interceptors.response.use(undefined, error => {
-	if (!isSampleMode() && isAxiosError(error) && error.response?.status === 401) {
-		window.location.assign(DRACO_LOGIN_URL(window.location.href))
-	}
-
-	return Promise.reject(error)
-})
+export const handleUnauthorized = () => onUnauthorized?.()

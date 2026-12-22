@@ -1,5 +1,7 @@
-import type { NavigateFunction } from 'react-router-dom'
+import type { NavigateFunction } from 'react-router'
 
+// Lets sagas change the page, e.g. navigate('/dashboard') after login.
+// NavigateInjector.container.tsx hands us React Router's navigate function.
 let _navigate: NavigateFunction | null = null
 
 export const setNavigate = (fn: NavigateFunction) => {

@@ -1,23 +1,12 @@
-import type { AlertState } from './Alert.type'
-import type { AuthState } from './Auth.type'
-import type { CampaignsState } from './Campaign.type'
-import type { CustomerState } from './Customer.type'
-import type { DashboardState } from './Dashboard.type'
-import type { NotificationState } from './Notification.type'
-import type { PartnersState } from './Partner.type'
-import type { SettingsState } from './Settings.type'
-import type { ThemeState } from './Theme.type'
+import type { RootReducer } from '@/redux/reducers/Root.reducer'
+import type { store } from '@/redux/store'
 
-export interface RootState {
-	auth: AuthState
-	system: {
-		notification: NotificationState
-		theme: ThemeState
-	}
-	settings: SettingsState
-	partners: PartnersState
-	campaigns: CampaignsState
-	customer: CustomerState
-	dashboard: DashboardState
-	alerts: AlertState
-}
+// The shape of the whole Redux state, e.g. state.auth, state.partners.
+// Use this whenever you type state (selectors, sagas, hooks).
+export type RootState = ReturnType<typeof RootReducer>
+
+// Every action the reducers handle (AuthAction | PartnerAction | ...).
+export type RootAction = Parameters<typeof RootReducer>[1]
+
+// The store's dispatch, used by useAppDispatch.
+export type AppDispatch = typeof store.dispatch

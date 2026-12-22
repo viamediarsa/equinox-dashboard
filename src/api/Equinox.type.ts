@@ -90,15 +90,6 @@ export interface EquinoxTemplate {
 	default?: boolean
 }
 
-export interface EquinoxPartnerOverview {
-	partner: EquinoxPartnerAttributes
-}
-
-// GET /partners
-export interface EquinoxPartnersResponse {
-	partners?: EquinoxPartnerOverview[]
-}
-
 // GET /partners/:ref
 export interface EquinoxPartnerResponse {
 	partner: EquinoxPartnerAttributes
@@ -124,7 +115,7 @@ export interface EquinoxAllocation {
 	endAt?: string
 }
 
-// GET /partners/:partner/types/:typeRef
+// One voucher (reward type), gathered per type by the server's bundle routes.
 export interface EquinoxTypeDetailResponse {
 	type?: {
 		ref: string
@@ -139,7 +130,7 @@ export interface EquinoxTypeDetailResponse {
 	allocations?: EquinoxAllocation[]
 }
 
-// GET /partners/:partner/type-groups/:typeGroup/new-type
+// GET /api/partners/:partner/type-groups/:typeGroup/new-type
 export interface EquinoxNewTypeResponse {
 	properties?: EquinoxProperty[]
 }
@@ -155,6 +146,12 @@ export interface EquinoxCampaign {
 
 export interface EquinoxCampaignsResponse {
 	campaigns?: EquinoxCampaign[]
+}
+
+// GET /partners/:partner/campaigns/:campaign
+export interface EquinoxCampaignResponse {
+	campaign: EquinoxCampaign
+	properties?: EquinoxProperty[]
 }
 
 export interface EquinoxCampaignPayload {
@@ -190,9 +187,9 @@ export interface EquinoxRewardsMetric {
 	autoProvisionErrors: number
 }
 
-// GET /partners/:partner/metrics/rewards
+// GET /metrics/rewards?partners=a,b (this app's server), keyed by partner ref.
 export interface EquinoxRewardsMetricsResponse {
-	metrics?: EquinoxRewardsMetric[]
+	metrics: Record<string, EquinoxRewardsMetric[]>
 }
 
 // PUT /partners/:partner. Equinox stores each property under its bare key, e.g. `ussd`.
@@ -241,11 +238,15 @@ export interface EquinoxProvisionErrorReward {
 	provision?: { status: string; createdAt?: string; providerClient?: string }
 }
 
-// GET /partners/:partner/provision-errors. `rewards` is left out when none failed.
-export interface EquinoxProvisionErrorsResponse {
-	rewards?: EquinoxProvisionErrorReward[]
+// GET /partners/:partner/bundle (this app's server): one partner with its voucher details and
+// failed provisions, gathered server-side.
+export interface EquinoxPartnerBundle {
+	partner: EquinoxPartnerResponse
+	typeDetails: Record<string, EquinoxTypeDetailResponse>
+	provisionErrors: EquinoxProvisionErrorReward[]
 }
 
-export interface EquinoxMutationResponse {
-	response?: { status: number; message?: string; error?: boolean; errorMessage?: string }
+// GET /partner-bundles (this app's server)
+export interface EquinoxPartnerBundlesResponse {
+	partners: EquinoxPartnerBundle[]
 }

@@ -1,4 +1,4 @@
-export interface Thresholds {
+export type Thresholds = {
 	stock_critical: number
 	stock_warning: number
 	success_critical: number
@@ -10,12 +10,9 @@ export interface Thresholds {
 	high_expiry: number
 }
 
-export interface Settings {
+export type Settings = {
 	thresholds: Thresholds
 	poll_seconds: number
-	api_base_url: string
 }
 
-export interface SettingsState extends Settings {
-	isSaving: boolean
-}
+export type SettingsState = Settings

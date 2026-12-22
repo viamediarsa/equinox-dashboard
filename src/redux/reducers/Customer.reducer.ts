@@ -1,5 +1,5 @@
-import type { CustomerReward, CustomerState } from '../types/Customer.type'
-import { CUSTOMER_ACTIONS } from '../actions/Customer.action'
+import { CUSTOMER_ACTIONS, type CustomerAction } from '@/redux/actions/Customer.action'
+import type { CustomerState } from '@/redux/types/Customer.type'
 
 const initialState: CustomerState = {
 	msisdn: null,
@@ -10,31 +10,22 @@ const initialState: CustomerState = {
 	error: null,
 }
 
-type Action = { type: string; payload?: unknown }
-
-export const customerReducer = (state = initialState, action: Action): CustomerState => {
+export const customerReducer = (state = initialState, action: CustomerAction): CustomerState => {
 	switch (action.type) {
-		case CUSTOMER_ACTIONS.SEARCH_REWARDS_REQUEST: {
-			const payload = action.payload as { msisdn: string; partnerRef: string }
+		case CUSTOMER_ACTIONS.SEARCH_REWARDS_REQUEST:
 			return {
 				...state,
-				msisdn: payload.msisdn,
-				partnerRef: payload.partnerRef,
+				msisdn: action.payload.msisdn,
+				partnerRef: action.payload.partnerRef,
 				isLoading: true,
 				error: null,
 			}
-		}
 
 		case CUSTOMER_ACTIONS.SEARCH_REWARDS_SUCCESS:
-			return { ...state, isLoading: false, rewards: action.payload as CustomerReward[] }
+			return { ...state, isLoading: false, rewards: action.payload }
 
 		case CUSTOMER_ACTIONS.SEARCH_REWARDS_FAILURE:
-			return {
-				...state,
-				isLoading: false,
-				rewards: [],
-				error: (action.payload as { error: string }).error,
-			}
+			return { ...state, isLoading: false, rewards: [], error: action.payload.error }
 
 		case CUSTOMER_ACTIONS.AWARD_REWARD_REQUEST:
 			return { ...state, isAwarding: true, error: null }
@@ -43,11 +34,7 @@ export const customerReducer = (state = initialState, action: Action): CustomerS
 			return { ...state, isAwarding: false }
 
 		case CUSTOMER_ACTIONS.AWARD_REWARD_FAILURE:
-			return {
-				...state,
-				isAwarding: false,
-				error: (action.payload as { error: string }).error,
-			}
+			return { ...state, isAwarding: false, error: action.payload.error }
 
 		case CUSTOMER_ACTIONS.CLEAR_SEARCH:
 			return initialState

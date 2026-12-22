@@ -1,4 +1,4 @@
-import type { ActivityEvent, ActivityPoint, IntervalId } from '../types/Dashboard.type'
+import type { ActivityEvent, ActivityPoint, IntervalId } from '@/redux/types/Dashboard.type'
 
 export const DASHBOARD_ACTIONS = {
 	FETCH_ACTIVITY_REQUEST: '[DASHBOARD] - FETCH_ACTIVITY_REQUEST',
@@ -36,3 +36,10 @@ export const setAutoRefresh = (isAutoRefresh: boolean) => ({
 	type: DASHBOARD_ACTIONS.SET_AUTO_REFRESH,
 	payload: { isAutoRefresh },
 })
+
+export type DashboardAction =
+	| ReturnType<typeof fetchActivityRequest>
+	| ReturnType<typeof fetchActivitySuccess>
+	| ReturnType<typeof fetchActivityFailure>
+	| ReturnType<typeof setDashboardInterval>
+	| ReturnType<typeof setAutoRefresh>

@@ -22,18 +22,6 @@ export interface ActivityEvent {
 	created_at: string
 }
 
-export interface ActivityApiResponseSuccess {
-	success: true
-	activity: Record<string, ActivityPoint[]>
-	recent: ActivityEvent[]
-}
-
-export interface ActivityApiResponseFailure {
-	success: false
-}
-
-export type ActivityApiResponse = ActivityApiResponseSuccess | ActivityApiResponseFailure
-
 export interface DashboardState {
 	interval: IntervalId
 	activity: Record<string, ActivityPoint[]> | null

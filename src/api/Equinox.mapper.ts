@@ -17,8 +17,8 @@ import type {
 	EquinoxAllocation,
 	EquinoxAllocationStockRow,
 	EquinoxCampaign,
+	EquinoxCampaignResponse,
 	EquinoxCampaignPayload,
-	EquinoxMutationResponse,
 	EquinoxPartnerResponse,
 	EquinoxProperty,
 	EquinoxProvisionErrorReward,
@@ -235,14 +235,27 @@ export class EquinoxMapper {
 		end_at: toIsoOrNull(campaign.endAt),
 		conversion: campaign.conversion,
 		is_default: Boolean(campaign.default),
-		// The campaign list does not include properties and the proxy has no single-campaign route.
+		// The list has no properties; toCampaignDetail fills them in from the single-campaign route.
 		properties: { grand_prize: '', terms_url: '' },
 	})
 
+	// GET /partners/:partner/campaigns/:campaign: the campaign plus its properties.
+	static toCampaignDetail = (response: EquinoxCampaignResponse): Campaign => {
+		const properties = response.properties ?? []
+
+		return {
+			...EquinoxMapper.toCampaign(response.campaign),
+			properties: {
+				grand_prize: findProperty(properties, /grand/i) ?? '',
+				terms_url: findProperty(properties, /terms/i) ?? '',
+			},
+		}
+	}
+
 	static fromCampaignPayload = (campaign: CampaignPayload): EquinoxCampaignPayload => ({
 		name: campaign.name,
-		startAt: campaign.start_at ?? '',
-		endAt: campaign.end_at ?? '',
+		startAt: campaign.start_at,
+		endAt: campaign.end_at,
 		properties: {
 			grandPrize: campaign.properties.grand_prize,
 			termsAndConditions: campaign.properties.terms_url,
@@ -350,15 +363,4 @@ export class EquinoxMapper {
 			)
 			.sort((a, b) => b.created_at.localeCompare(a.created_at))
 			.slice(0, RECENT_LIMIT)
-
-	static toErrorMessage = (response: EquinoxMutationResponse | undefined): string | null => {
-		const status = response?.response?.status
-		if (status === undefined || (status >= 200 && status < 300 && !response?.response?.error)) {
-			return null
-		}
-
-		return (
-			response?.response?.errorMessage || response?.response?.message || 'Please try again.'
-		)
-	}
 }

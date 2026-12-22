@@ -1,4 +1,4 @@
-import type { CustomerReward } from '../types/Customer.type'
+import type { CustomerReward } from '@/redux/types/Customer.type'
 
 export const CUSTOMER_ACTIONS = {
 	SEARCH_REWARDS_REQUEST: '[CUSTOMER] - SEARCH_REWARDS_REQUEST',
@@ -50,3 +50,13 @@ export const resendSmsRequest = (msisdn: string, rewardRef: string) => ({
 export const clearCustomerSearch = () => ({
 	type: CUSTOMER_ACTIONS.CLEAR_SEARCH,
 })
+
+export type CustomerAction =
+	| ReturnType<typeof searchRewardsRequest>
+	| ReturnType<typeof searchRewardsSuccess>
+	| ReturnType<typeof searchRewardsFailure>
+	| ReturnType<typeof awardRewardRequest>
+	| ReturnType<typeof awardRewardSuccess>
+	| ReturnType<typeof awardRewardFailure>
+	| ReturnType<typeof resendSmsRequest>
+	| ReturnType<typeof clearCustomerSearch>

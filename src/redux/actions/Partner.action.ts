@@ -1,5 +1,4 @@
 import type {
-	ChangeLogEntry,
 	CreateAllocationPayload,
 	CreatePartnerPayload,
 	CreateVoucherPayload,
@@ -7,7 +6,7 @@ import type {
 	PartnerSettings,
 	TemplatePayload,
 	VoucherDates,
-} from '../types/Partner.type'
+} from '@/redux/types/Partner.type'
 
 export const PARTNER_ACTIONS = {
 	FETCH_PARTNERS_REQUEST: '[PARTNER] - FETCH_PARTNERS_REQUEST',
@@ -32,8 +31,6 @@ export const PARTNER_ACTIONS = {
 	SAVE_PARTNER_SUCCESS: '[PARTNER] - SAVE_PARTNER_SUCCESS',
 	REMOVE_PARTNER_SUCCESS: '[PARTNER] - REMOVE_PARTNER_SUCCESS',
 	SAVE_PARTNER_FAILURE: '[PARTNER] - SAVE_PARTNER_FAILURE',
-
-	ADD_CHANGE_LOG_ENTRY: '[PARTNER] - ADD_CHANGE_LOG_ENTRY',
 } as const
 
 export const fetchPartnersRequest = () => ({
@@ -145,11 +142,23 @@ export const savePartnerFailure = (error: string) => ({
 	payload: { error },
 })
 
-export const addChangeLogEntry = (payload: Omit<ChangeLogEntry, 'id' | 'created_at'>) => ({
-	type: PARTNER_ACTIONS.ADD_CHANGE_LOG_ENTRY,
-	payload: {
-		...payload,
-		id: crypto.randomUUID(),
-		created_at: new Date().toISOString(),
-	},
-})
+export type PartnerAction =
+	| ReturnType<typeof fetchPartnersRequest>
+	| ReturnType<typeof fetchPartnersSuccess>
+	| ReturnType<typeof fetchPartnersFailure>
+	| ReturnType<typeof createPartnerRequest>
+	| ReturnType<typeof deletePartnerRequest>
+	| ReturnType<typeof updatePartnerSettingsRequest>
+	| ReturnType<typeof createTemplateRequest>
+	| ReturnType<typeof updateTemplateRequest>
+	| ReturnType<typeof deleteTemplateRequest>
+	| ReturnType<typeof createVoucherRequest>
+	| ReturnType<typeof createAllocationRequest>
+	| ReturnType<typeof expireVoucherRequest>
+	| ReturnType<typeof updateVoucherDatesRequest>
+	| ReturnType<typeof topUpVoucherStockRequest>
+	| ReturnType<typeof downloadStockReportRequest>
+	| ReturnType<typeof downloadStockReportDone>
+	| ReturnType<typeof savePartnerSuccess>
+	| ReturnType<typeof removePartnerSuccess>
+	| ReturnType<typeof savePartnerFailure>

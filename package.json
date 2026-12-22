@@ -7,11 +7,14 @@
 		"dev": "concurrently -k -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
 		"dev:web": "vite",
 		"dev:server": "node --watch server/index.js",
-		"server": "node server/index.js",
 		"start": "node server/index.js",
 		"build": "tsc -b && vite build --mode build",
-		"lint": "./lint",
-		"preview": "vite preview"
+		"preview": "vite preview",
+		"lint": "eslint . --max-warnings 0",
+		"lint:fix": "eslint . --fix --max-warnings 0",
+		"typecheck": "tsc -b",
+		"test": "vitest run",
+		"test:watch": "vitest"
 	},
 	"dependencies": {
 		"@tailwindcss/vite": "^4.3.0",
@@ -29,9 +32,9 @@
 		"react-dom": "^19.2.6",
 		"react-redux": "^9.2.0",
 		"react-router": "^7.16.0",
-		"react-router-dom": "^7.16.0",
 		"recharts": "^3.8.0",
 		"redux": "^5.0.1",
+		"redux-persist": "^6.0.0",
 		"redux-saga": "^1.5.0",
 		"sonner": "^2.0.7",
 		"tailwind-merge": "^3.6.0",
@@ -40,6 +43,9 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@testing-library/dom": "^10.4.2",
+		"@testing-library/jest-dom": "^8.0.0",
+		"@testing-library/react": "^16.3.3",
 		"@types/node": "^24.12.4",
 		"@types/react": "^19.2.14",
 		"@types/react-dom": "^19.2.3",
@@ -47,14 +53,14 @@
 		"concurrently": "^9.2.5",
 		"eslint": "^10.3.0",
 		"eslint-config-prettier": "^10.1.8",
-		"eslint-formatter-pretty": "^7.1.0",
 		"eslint-plugin-prettier": "^5.5.6",
 		"eslint-plugin-react-hooks": "^7.1.1",
-		"eslint-plugin-react-refresh": "^0.5.2",
 		"globals": "^17.6.0",
+		"jsdom": "^31.3.0",
 		"prettier": "^3.8.4",
 		"typescript": "~6.0.2",
 		"typescript-eslint": "^8.59.2",
-		"vite": "^8.0.12"
+		"vite": "^8.0.12",
+		"vitest": "^5.1.2"
 	}
 }

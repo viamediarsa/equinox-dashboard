@@ -1,3 +1,5 @@
+import http from 'http'
+import https from 'https'
 import axios from 'axios'
 import { config } from './config.js'
 
@@ -5,6 +7,11 @@ const createClient = ({ baseURL, username, password }) =>
 	axios.create({
 		baseURL,
 		auth: { username, password },
+		// A stalled upstream call must fail rather than keep the page loading forever.
+		timeout: 20_000,
+		// Reuse connections: a fresh TLS handshake per call adds up over dozens of calls a load.
+		httpAgent: new http.Agent({ keepAlive: true }),
+		httpsAgent: new https.Agent({ keepAlive: true }),
 		headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 	})
 

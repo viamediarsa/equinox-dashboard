@@ -1,4 +1,0 @@
-sub_filter '<<VITE_HTTP>>' '${VITE_HTTP}';
-sub_filter '<<VITE_FILTER_PARTNER>>' '${VITE_FILTER_PARTNER}';
-sub_filter_types text/html text/xml text/css text/javascript application/javascript;
-sub_filter_once on;

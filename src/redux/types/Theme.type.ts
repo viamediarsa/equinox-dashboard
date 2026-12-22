@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark'
 
-export interface ThemeState {
+export type ThemeState = {
 	mode: ThemeMode
 }

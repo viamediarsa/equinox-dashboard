@@ -1,2 +1,0 @@
-#!/usr/bin/env bash
-npx eslint . --fix --format pretty --max-warnings 0 && echo ✅ Lint passed || echo ❌ Lint failed

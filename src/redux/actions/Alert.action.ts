@@ -12,3 +12,6 @@ export const unacknowledgeAlert = (id: string) => ({
 	type: ALERT_ACTIONS.UNACKNOWLEDGE_ALERT,
 	payload: { id },
 })
+
+export type AlertAction =
+	ReturnType<typeof acknowledgeAlert> | ReturnType<typeof unacknowledgeAlert>

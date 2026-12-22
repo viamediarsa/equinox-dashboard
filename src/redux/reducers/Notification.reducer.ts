@@ -1,21 +1,20 @@
-import type { Notification, NotificationState } from '../types/Notification.type'
-import { NOTIFICATION_ACTIONS } from '../actions/Notification.action'
+import { NOTIFICATION_ACTIONS, type NotificationAction } from '@/redux/actions/Notification.action'
+import type { NotificationState } from '@/redux/types/Notification.type'
 
 const initialState: NotificationState = { notifications: [] }
 
-type Action = { type: string; payload?: unknown }
-
-export const notificationReducer = (state = initialState, action: Action): NotificationState => {
+export const notificationReducer = (
+	state = initialState,
+	action: NotificationAction
+): NotificationState => {
 	switch (action.type) {
 		case NOTIFICATION_ACTIONS.ADD_SYSTEM_NOTIFICATION:
-			return {
-				notifications: [...state.notifications, action.payload as Notification],
-			}
+			return { notifications: [...state.notifications, action.payload] }
 
 		case NOTIFICATION_ACTIONS.REMOVE_SYSTEM_NOTIFICATION:
 			return {
 				notifications: state.notifications.filter(
-					notification => notification.id !== (action.payload as { id: string }).id
+					notification => notification.id !== action.payload.id
 				),
 			}
 
